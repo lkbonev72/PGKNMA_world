@@ -88,6 +88,7 @@ class Game:
             self.countries[a].sea.append(b)
             self.countries[b].sea.append(a)
         self.order = sorted(self.countries)  # фиксиран ред за детерминизъм
+        self._dist_cache: Dict[str, Dict[str, int]] = {}
         for c in self.countries.values():
             c.population = cfg.pop_scale * math.sqrt(c.real_population)
             c.capacity_base = c.population * cfg.capacity_factor
@@ -138,16 +139,17 @@ class Game:
         return True
 
     def _dist(self, a: str, b: str) -> int:
-        seen, q = {a: 0}, deque([a])
-        while q:
-            x = q.popleft()
-            if x == b:
-                return seen[x]
-            for y in self.countries[x].neighbors:
-                if y not in seen:
-                    seen[y] = seen[x] + 1
-                    q.append(y)
-        return 99
+        # разстоянията от a се смятат веднъж (картата не се променя)
+        if a not in self._dist_cache:
+            seen, q = {a: 0}, deque([a])
+            while q:
+                x = q.popleft()
+                for y in self.countries[x].neighbors:
+                    if y not in seen:
+                        seen[y] = seen[x] + 1
+                        q.append(y)
+            self._dist_cache[a] = seen
+        return self._dist_cache[a].get(b, 99)
 
     def _choose_starts(self, n: int) -> List[str]:
         pool = [k for k in self.order if self.countries[k].start]

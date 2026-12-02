@@ -6,7 +6,7 @@ from .observation import CountryView, EmpireView, Observation
 from .orders import MarketOrder, Orders
 from .runner import MatchResult, play_match
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Agent", "Orders", "MarketOrder", "Observation", "CountryView", "EmpireView",

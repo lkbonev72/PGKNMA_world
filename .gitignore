@@ -11,6 +11,9 @@ probna*/
 final*/
 teams.csv
 
+# Обучени модели (групите ги пазят в своите хранилища)
+examples/agent_ppo/model.zip
+
 __pycache__/
 *.pyc
 .idea/

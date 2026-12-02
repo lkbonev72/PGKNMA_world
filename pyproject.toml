@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pgknma-world"
-version = "0.1.0"
+version = "0.2.0"
 description = "PGKNMA World – игра за агенти върху картата на Европа"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,6 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 ml = ["numpy", "pandas", "scikit-learn"]
+rl = ["gymnasium", "pettingzoo", "stable-baselines3", "sb3-contrib"]
 dev = ["pytest"]
 
 [tool.setuptools]

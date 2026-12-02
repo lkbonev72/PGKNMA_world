@@ -43,6 +43,16 @@ python -m empire.arena --teams teams.csv --tag proba-1 --matches 200 --data --re
 python -m empire.arena --teams teams.csv --tag proba-2 --agents C:\hidden\shark C:\hidden\turtle --matches 200 --data
 ```
 
+## Агенти с обучен модел
+
+Агент, обучен с PPO, има `model.zip` и `requirements.txt` до `agent.py` (вижте [RL.md](RL.md)). Преди турнира инсталирайте библиотеките на компютъра, на който върви арената:
+
+```
+pip install gymnasium stable-baselines3 sb3-contrib
+```
+
+Моделът се зарежда веднъж във всеки процес на арената, преди първия мач, и работи на една нишка. Един ход отнема 2–5 ms.
+
 ## Данните за групите
 
 Архивирайте папката `probna1/data` и я споделете с учениците, например в Google Drive или в Classroom. В нея има:
