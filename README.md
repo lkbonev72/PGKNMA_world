@@ -8,7 +8,12 @@ PGKNMA World е походова игра за агенти върху карт�
 
 Трябва ви само Python 3.9 или по-нов. Не са нужни допълнителни библиотеки.
 
-1. В PyCharm изберете **File → New → Project from Version Control** и поставете адреса на това хранилище.
+1. В PyCharm изберете **File → New → Project from Version Control** и поставете адреса:
+
+   ```
+   https://github.com/lkbonev72/PGKNMA_world.git
+   ```
+
 2. Отворете терминала в PyCharm (долу, **Terminal**) и пуснете мач между ботовете:
 
    ```
