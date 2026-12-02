@@ -1,0 +1,34 @@
+{
+  "name": "europe",
+  "title": "Европа (33 държави)",
+  "land": [
+    ["PT", "ES"], ["ES", "FR"],
+    ["FR", "BNL"], ["FR", "DE"], ["FR", "CH"], ["FR", "IT"],
+    ["BNL", "DE"], ["UK", "IE"],
+    ["NO", "SE"], ["NO", "FI"], ["SE", "FI"],
+    ["DK", "DE"],
+    ["DE", "PL"], ["DE", "CZ"], ["DE", "AT"], ["DE", "CH"],
+    ["PL", "CZ"], ["PL", "SK"], ["PL", "BALT"], ["PL", "BY"], ["PL", "UA"],
+    ["CZ", "SK"], ["CZ", "AT"],
+    ["SK", "AT"], ["SK", "HU"], ["SK", "UA"],
+    ["AT", "CH"], ["AT", "IT"], ["AT", "SI"], ["AT", "HU"],
+    ["CH", "IT"],
+    ["HU", "SI"], ["HU", "HR"], ["HU", "RS"], ["HU", "RO"], ["HU", "UA"],
+    ["IT", "SI"], ["SI", "HR"],
+    ["HR", "BA"], ["HR", "RS"], ["HR", "ME"],
+    ["BA", "RS"], ["BA", "ME"],
+    ["RS", "ME"], ["RS", "MK"], ["RS", "BG"], ["RS", "RO"],
+    ["ME", "AL"], ["AL", "MK"], ["AL", "GR"],
+    ["MK", "GR"], ["MK", "BG"],
+    ["GR", "BG"], ["GR", "TR"],
+    ["BG", "RO"], ["BG", "TR"],
+    ["RO", "UA"],
+    ["BALT", "BY"], ["BY", "UA"]
+  ],
+  "sea": [
+    ["UK", "FR"], ["UK", "BNL"], ["UK", "NO"], ["UK", "IS"], ["IS", "NO"], ["IE", "FR"],
+    ["DK", "NO"], ["DK", "SE"], ["SE", "BALT"], ["FI", "BALT"],
+    ["IT", "AL"], ["IT", "HR"],
+    ["RO", "TR"], ["UA", "TR"]
+  ]
+}

@@ -1,0 +1,19 @@
+# Папките на групите са отделни git хранилища
+agents/*
+!agents/template/
+!agents/README.md
+
+# Резултати и записи
+arena_out/
+replays/
+moi_danni/
+probna*/
+final*/
+teams.csv
+
+__pycache__/
+*.pyc
+.idea/
+.venv/
+venv/
+.pytest_cache/

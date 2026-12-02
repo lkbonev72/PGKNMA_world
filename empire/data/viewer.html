@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>PGKNMA World – запис на мач</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1d2433; --quiet:#6b7280; --line:#d6d9df; --bg:#f7f7f5; --panel:#ffffff; --accent:#2e86ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:12px 20px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:18px; margin:0; }
+  header .meta { color:var(--quiet); font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(0, 1fr) 420px; gap:16px; padding:16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  #map { width:100%; height:auto; display:block; }
+  .controls { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .controls button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 10px; font-size:14px; cursor:pointer; }
+  .controls button:hover { border-color:var(--accent); }
+  .controls input[type=range] { flex:1; min-width:200px; }
+  .turn { font-variant-numeric: tabular-nums; font-weight:600; min-width:90px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:4px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--quiet); font-weight:500; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+  .dead { color:var(--quiet); text-decoration: line-through; }
+  h2 { font-size:14px; margin:0 0 8px; }
+  #events { font-size:13px; max-height:260px; overflow:auto; margin:0; padding-left:18px; }
+  #events li { margin:2px 0; }
+  #tip { position:fixed; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:12px; display:none; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .side { display:flex; flex-direction:column; gap:16px; }
+  #loader { padding:40px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PGKNMA World</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div id="loader" style="display:none">
+  <p>Изберете файл със запис на мач (replay.json):</p>
+  <input type="file" id="file" accept=".json">
+</div>
+<main id="app" style="display:none">
+  <div class="card">
+    <svg id="map" role="img" aria-label="Карта на мача"></svg>
+    <div class="controls">
+      <button id="first" title="Начало">⏮</button>
+      <button id="prev" title="Предишен ход">◀</button>
+      <button id="play" title="Пусни / спри">▶</button>
+      <button id="next" title="Следващ ход">▶|</button>
+      <button id="last" title="Край">⏭</button>
+      <span class="turn" id="turn"></span>
+      <input type="range" id="slider" min="0" value="0">
+      <select id="speed" title="Скорост">
+        <option value="600">бавно</option>
+        <option value="250" selected>нормално</option>
+        <option value="80">бързо</option>
+      </select>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card">
+      <h2>Империи</h2>
+      <table id="emp"></table>
+    </div>
+    <div class="card">
+      <h2>Рейтинг по ходове</h2>
+      <svg id="chart" viewBox="0 0 340 150" style="width:100%"></svg>
+    </div>
+    <div class="card">
+      <h2>Събития в този ход</h2>
+      <ol id="events"></ol>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script id="replay-data" type="application/json">__REPLAY_JSON__</script>
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const NEUTRAL = "#c9ccd1";
+  let R = null, t = 0, timer = null;
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const fmt = (x, d = 1) => (x === null || x === undefined) ? "–" : Number(x).toFixed(d).replace(".", ",");
+
+  function start(rep) {
+    R = rep;
+    R.nodeIndex = {}; R.map.nodes.forEach(n => R.nodeIndex[n.id] = n);
+    $("loader").style.display = "none"; $("app").style.display = "grid";
+    $("meta").textContent = `ниво ${R.level} · карта ${R.map.name} · seed ${R.seed} · ${R.frames.length - 1} хода`;
+    $("slider").max = R.frames.length - 1;
+    drawStatic(); drawChart(); show(0);
+  }
+
+  function name(eid) { return eid === null || eid === undefined ? "неутрална" : R.empires[eid].name; }
+  function cname(cid) { return R.nodeIndex[cid] ? R.nodeIndex[cid].name : cid; }
+
+  let nodesG, edgesG, arrowsG, labelsG;
+  function drawStatic() {
+    const svg = $("map"); svg.innerHTML = "";
+    const xs = R.map.nodes.map(n => n.x), ys = R.map.nodes.map(n => n.y);
+    const pad = 40, minx = Math.min(...xs) - pad, miny = Math.min(...ys) - pad;
+    svg.setAttribute("viewBox", `${minx} ${miny} ${Math.max(...xs) - minx + pad} ${Math.max(...ys) - miny + pad}`);
+    const defs = el("defs", {}, svg);
+    const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0 0L10 5L0 10z", fill: "context-stroke" }, mk);
+    edgesG = el("g", {}, svg);
+    R.map.edges.forEach(([a, b, kind]) => {
+      const A = R.nodeIndex[a], B = R.nodeIndex[b];
+      el("line", { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: kind === "sea" ? "#7fb3d5" : "#b8bcc4", "stroke-width": 1.2, "stroke-dasharray": kind === "sea" ? "4 4" : "" }, edgesG);
+    });
+    arrowsG = el("g", {}, svg);
+    nodesG = el("g", {}, svg);
+    labelsG = el("g", {}, svg);
+    R.map.nodes.forEach(n => {
+      const c = el("circle", { cx: n.x, cy: n.y, r: 10, stroke: "#fff", "stroke-width": 1.5, "data-id": n.id }, nodesG);
+      c.addEventListener("mousemove", ev => tip(ev, n.id));
+      c.addEventListener("mouseleave", () => $("tip").style.display = "none");
+      el("text", { x: n.x, y: n.y + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: "#1d2433", "pointer-events": "none", "data-div": n.id }, labelsG);
+      const lab = el("text", { x: n.x, y: n.y - 14, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "pointer-events": "none", "data-lab": n.id }, labelsG);
+      lab.textContent = n.id;
+    });
+  }
+
+  function tip(ev, cid) {
+    const f = R.frames[t], o = f.owner[cid];
+    const box = $("tip");
+    box.innerHTML = `<b>${cname(cid)}</b><br>${name(o)}<br>население ${fmt(f.population[cid])}<br>дивизии ${f.divisions[cid]}<br>стабилност ${fmt(f.stability[cid], 2)}`;
+    box.style.display = "block"; box.style.left = (ev.clientX + 12) + "px"; box.style.top = (ev.clientY + 12) + "px";
+  }
+
+  function show(i) {
+    t = Math.max(0, Math.min(R.frames.length - 1, i));
+    const f = R.frames[t];
+    $("slider").value = t; $("turn").textContent = `ход ${t} / ${R.frames.length - 1}`;
+    nodesG.querySelectorAll("circle").forEach(c => {
+      const id = c.getAttribute("data-id"), o = f.owner[id];
+      c.setAttribute("r", (5 + 2.2 * Math.sqrt(f.population[id])).toFixed(1));
+      c.setAttribute("fill", o === null ? NEUTRAL : R.empires[o].color);
+      c.setAttribute("fill-opacity", (0.35 + 0.65 * f.stability[id]).toFixed(2));
+    });
+    labelsG.querySelectorAll("text[data-div]").forEach(tx => { const id = tx.getAttribute("data-div"); tx.textContent = f.divisions[id] || ""; });
+    arrowsG.innerHTML = "";
+    (f.events || []).filter(e => e.type === "battle").forEach(e => {
+      const B = R.nodeIndex[e.country];
+      (e.from || []).forEach(src => {
+        const A = R.nodeIndex[src]; if (!A) return;
+        const color = e.result === "captured" ? R.empires[e.attacker].color : "#6b7280";
+        el("line", { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: color, "stroke-width": 3, "marker-end": "url(#ah)", "stroke-opacity": 0.85 }, arrowsG);
+      });
+    });
+    drawTable(f); drawEvents(f); moveChartMarker();
+  }
+
+  function drawTable(f) {
+    const rows = Object.entries(f.empires).map(([k, v]) => ({ id: +k, ...v })).sort((a, b) => b.rating - a.rating);
+    let h = `<tr><th>Империя</th><th class="num">Рейтинг</th><th class="num">Държ.</th><th class="num">Насел.</th><th class="num">Див.</th><th class="num">Наука</th></tr>`;
+    rows.forEach(r => {
+      const e = R.empires[r.id], sci = Object.values(r.research).reduce((a, b) => a + b, 0);
+      h += `<tr class="${r.alive ? "" : "dead"}"><td><span class="sw" style="background:${e.color}"></span>${e.name}</td><td class="num">${fmt(r.rating, 3)}</td><td class="num">${r.countries}</td><td class="num">${fmt(r.population)}</td><td class="num">${r.divisions}</td><td class="num">${sci}</td></tr>`;
+    });
+    $("emp").innerHTML = h;
+  }
+
+  const BR = { agro: "агрономия", industry: "индустрия", military: "военно дело", governance: "управление" };
+  function describe(e) {
+    switch (e.type) {
+      case "battle": return `${name(e.attacker)} атакува ${cname(e.country)} (${e.attack} срещу ${e.defense} див.): ${e.result === "captured" ? "превзема я" : "отблъсната"}`;
+      case "capture": return `${cname(e.country)} вече е на ${name(e.by)}`;
+      case "famine": return `глад в ${name(e.empire)} (недостиг ${Math.round(e.shortage * 100)}%)`;
+      case "isolated_famine": return `глад в откъснатата ${cname(e.country)}`;
+      case "research": return `${name(e.empire)}: ${BR[e.branch] || e.branch} ниво ${e.level}`;
+      case "independence": return `${cname(e.country)} се отцепва от ${name(e.from)}`;
+      case "eliminated": return `${name(e.empire)} отпада от играта`;
+      case "hegemony": return `${name(e.empire)} постига хегемония и печели`;
+      case "native": return `${cname(e.country)} става „родна“ за ${name(e.empire)}`;
+      case "capital_moved": return `${name(e.empire)} мести столицата в ${cname(e.to)}`;
+      case "bounce": return `равни атаки срещу ${cname(e.country)}: никой не влиза`;
+      case "lost_retreat": return `${name(e.empire)} губи ${e.divisions} див. при отстъплението към ${cname(e.country)}`;
+      case "desertion": return `${name(e.empire)}: няма злато, дезертират ${e.divisions} див.`;
+      case "trade": return `пазар: ${e.good === "food" ? "храна" : "технологии"} по ${fmt(e.price, 2)}`;
+      default: return JSON.stringify(e);
+    }
+  }
+  function drawEvents(f) {
+    const ev = (f.events || []).filter(e => e.type !== "trade" || true);
+    $("events").innerHTML = ev.length ? ev.map(e => `<li>${describe(e)}</li>`).join("") : "<li>няма</li>";
+  }
+
+  let marker;
+  function drawChart() {
+    const svg = $("chart"); svg.innerHTML = "";
+    const W = 340, H = 150, L = 34, B = 18, n = R.frames.length - 1 || 1;
+    let mx = 0; R.frames.forEach(f => Object.values(f.empires).forEach(e => mx = Math.max(mx, e.rating)));
+    mx = mx || 1;
+    const X = i => L + (W - L - 6) * i / n, Y = v => (H - B) - (H - B - 8) * v / mx;
+    el("line", { x1: L, y1: H - B, x2: W - 6, y2: H - B, stroke: "#b8bcc4" }, svg);
+    [0, mx / 2, mx].forEach(v => { const tx = el("text", { x: L - 4, y: Y(v) + 4, "text-anchor": "end", "font-size": 9, fill: "#6b7280" }, svg); tx.textContent = fmt(v, 2); });
+    R.empires.forEach(e => {
+      const pts = R.frames.map((f, i) => `${X(i).toFixed(1)},${Y(f.empires[e.id].rating).toFixed(1)}`).join(" ");
+      el("polyline", { points: pts, fill: "none", stroke: e.color, "stroke-width": 1.6 }, svg);
+    });
+    marker = el("line", { y1: 4, y2: H - B, stroke: "#1d2433", "stroke-dasharray": "3 3" }, svg);
+    marker._X = X;
+  }
+  function moveChartMarker() { if (marker) { const x = marker._X(t); marker.setAttribute("x1", x); marker.setAttribute("x2", x); } }
+
+  function play() {
+    if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶"; return; }
+    if (t >= R.frames.length - 1) show(0);
+    $("play").textContent = "⏸";
+    timer = setInterval(() => { if (t >= R.frames.length - 1) { play(); return; } show(t + 1); }, +$("speed").value);
+  }
+  $("first").onclick = () => show(0);
+  $("prev").onclick = () => show(t - 1);
+  $("next").onclick = () => show(t + 1);
+  $("last").onclick = () => show(R.frames.length - 1);
+  $("play").onclick = play;
+  $("speed").onchange = () => { if (timer) { play(); play(); } };
+  $("slider").oninput = e => show(+e.target.value);
+  document.addEventListener("keydown", e => { if (!R) return; if (e.key === "ArrowRight") show(t + 1); if (e.key === "ArrowLeft") show(t - 1); if (e.key === " ") { e.preventDefault(); play(); } });
+
+  const raw = $("replay-data").textContent.trim();
+  if (raw && raw !== "null" && raw[0] === "{") start(JSON.parse(raw));
+  else {
+    $("loader").style.display = "block";
+    $("file").onchange = ev => { const fr = new FileReader(); fr.onload = () => start(JSON.parse(fr.result)); fr.readAsText(ev.target.files[0]); };
+  }
+})();
+</script>
+</body>
+</html>
